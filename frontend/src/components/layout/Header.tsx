@@ -7,6 +7,7 @@ import { GooeyNav } from '../../components/ui/gooey-nav'
 import { Sheet, SheetContent, SheetTrigger } from '../../components/ui/sheet'
 import { Menu, GraduationCap, Users, BookOpen, MessageCircle, LogOut, User, ChevronDown } from 'lucide-react'
 import logoImage from '../../images/name.png'
+import { getApiUrl } from '../../config'
 
 export const Header: React.FC = () => {
   const { user, logout, token } = useAuth()
@@ -20,7 +21,7 @@ export const Header: React.FC = () => {
     const fetchAvatar = async () => {
       if (user && token) {
         try {
-          const res = await fetch('https://alumconnect-s4c7.onrender.com/api/profile', {
+          const res = await fetch(getApiUrl('/api/profile'), {
             headers: { Authorization: `Bearer ${token}` }
           })
           if (res.ok) {
@@ -72,7 +73,7 @@ export const Header: React.FC = () => {
   const getMobileNavigationItems = () => {
     if (!user) {
       return [
-        { name: 'Alumni Connect', href: '/alumni-connect', icon: Users },
+        { name: 'Founder Connect', href: '/alumni-connect', icon: Users },
         { name: 'Blog', href: '/blog', icon: BookOpen },
         { name: 'About', href: '/about', icon: GraduationCap },
       ]
@@ -90,7 +91,7 @@ export const Header: React.FC = () => {
       return [
         { name: 'Dashboard', href: '/dashboard', icon: GraduationCap },
         { name: 'Messages', href: '/messages', icon: MessageCircle },
-        { name: 'Alumni Connect', href: '/alumni-connect', icon: Users },
+        { name: 'Founder Connect', href: '/alumni-connect', icon: Users },
         { name: 'Blog', href: '/blog', icon: BookOpen },
       ]
     }
@@ -116,13 +117,31 @@ export const Header: React.FC = () => {
         <div className="flex h-18 items-center justify-between">
           {/* Logo */}
           <Link to="/" className="flex items-center space-x-3 hover:opacity-80 transition-opacity">
-            <div className="p-2 rounded-xl bg-gradient-to-br shadow-sm">
+          <div className="min-h-20 p-4 rounded-xl bg-gradient-to-br shadow-sm flex gap-4 items-center">
+
+            {/* Visible only on medium and large screens */}
+            <img
+              src="/e_cell_long.png"
+              alt="Logo"
+              className="h-8 object-contain hidden md:block"
+            />
+
+            <img
+              src="/z21.png"
+              alt="Logo"
+              className="h-8 object-contain hidden md:block"
+            />
+
+            {/* Always visible */}
             <img
               src={logoImage}
               alt="Logo"
-              className="h-16 w-64 object-cover rounded-full"
+              className="h-8 object-contain"
             />
+
+
             </div>
+
           </Link>
 
           {/* Desktop Navigation with GooeyNav */}
@@ -150,7 +169,7 @@ export const Header: React.FC = () => {
                   <div className="flex items-center space-x-2">
                     <Avatar className="h-8 w-8">
                       <AvatarImage 
-                        src={profileAvatar ? `https://alumconnect-s4c7.onrender.com/api/profile/picture/${profileAvatar}` : undefined} 
+                        src={profileAvatar ? getApiUrl(`/api/profile/picture/${profileAvatar}`) : undefined} 
                         alt={user.name} 
                       />
                       <AvatarFallback>{user.name.charAt(0).toUpperCase()}</AvatarFallback>

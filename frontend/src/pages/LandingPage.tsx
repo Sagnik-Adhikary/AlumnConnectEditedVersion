@@ -14,6 +14,7 @@ import carouselImage3 from "../images/carousel-3.webp";
 import carouselImage4 from "../images/carousel-4.webp";
 import { useAuth } from '../contexts/AuthContext';
 import { ProfileModal } from '../components/ProfileModal';
+import { getApiUrl } from '../config'
 import {
   ArrowRight,
   BookOpen,
@@ -104,8 +105,8 @@ export const LandingPage: React.FC = () => {
     try {
       // Fetch projects and alumni in parallel
       const [projectsResponse, alumniResponse] = await Promise.all([
-        fetch('https://alumconnect-s4c7.onrender.com/api/projects'),
-        fetch('https://alumconnect-s4c7.onrender.com/api/alumni')
+        fetch(getApiUrl('/api/projects')),
+        fetch(getApiUrl('/api/alumni'))
       ])
 
       if (projectsResponse.ok) {
@@ -201,7 +202,7 @@ export const LandingPage: React.FC = () => {
             <h1 className="text-5xl md:text-7xl font-bold tracking-tight mb-8 bg-gradient-to-r from-gray-900 via-blue-800 to-gray-900 bg-clip-text text-transparent">
               What is{' '}
               <span className="bg-gradient-to-r from-blue-500 to-blue-600 bg-clip-text text-transparent animate-pulse">
-                IITKGP LAUNCHPAD
+                KGP FORGE
               </span>
             </h1>
             <p className="text-xl md:text-2xl text-gray-600 mb-12 max-w-3xl mx-auto leading-relaxed">

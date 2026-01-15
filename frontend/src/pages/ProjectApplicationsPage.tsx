@@ -4,9 +4,11 @@ import { useAuth } from '../contexts/AuthContext'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
-import { Loader2, User, Check, X, Mail, ArrowLeft, Eye, CheckCircle } from 'lucide-react'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select'
+import { Loader2, User, Check, X, Mail, ArrowLeft, Eye, CheckCircle, Users, User as UserIcon, Filter } from 'lucide-react'
 import { ProfileModal } from '../components/ProfileModal'
 import { FeedbackModal } from '../components/FeedbackModal'
+import { getApiUrl } from '../config'
 
 interface ProjectApplication {
   id: number
@@ -19,6 +21,7 @@ interface ProjectApplication {
   is_completed?: boolean
   completed_at?: string
   feedback?: string
+  has_team?: boolean
 }
 
 interface Project {
@@ -32,8 +35,12 @@ export const ProjectApplicationsPage: React.FC = () => {
   const { token, user, isLoading } = useAuth()
   const [project, setProject] = useState<Project | null>(null)
   const [applications, setApplications] = useState<ProjectApplication[]>([])
+  const [filteredApplications, setFilteredApplications] = useState<ProjectApplication[]>([])
   const [loading, setLoading] = useState(true)
   const [processing, setProcessing] = useState<number | null>(null)
+  const [founderType, setFounderType] = useState<'all' | 'team' | 'individual'>('all')
+  const [pendingApplications, setPendingApplications] = useState<ProjectApplication[]>([])
+  const [processedApplications, setProcessedApplications] = useState<ProjectApplication[]>([])
   const [profileUserId, setProfileUserId] = useState<number | null>(null)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const [feedbackModal, setFeedbackModal] = useState<{
@@ -57,7 +64,7 @@ export const ProjectApplicationsPage: React.FC = () => {
 
     // Fallback: fetch available users and match by email to get the user id
     try {
-      const res = await fetch('https://alumconnect-s4c7.onrender.com/api/messages/available-users', {
+      const res = await fetch(getApiUrl('/api/messages/available-users'), {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (res.ok) {
@@ -82,19 +89,20 @@ export const ProjectApplicationsPage: React.FC = () => {
       
       try {
         // Load project details
-        const projectRes = await fetch(`https://alumconnect-s4c7.onrender.com/api/projects/${id}`)
+        const projectRes = await fetch(getApiUrl(`/api/projects/${id}`))
         if (projectRes.ok) {
           const projectData = await projectRes.json()
           setProject(projectData)
         }
 
         // Load applications for this specific project
-        const appsRes = await fetch(`https://alumconnect-s4c7.onrender.com/api/projects/${id}/applications`, {
+        const appsRes = await fetch(getApiUrl(`/api/projects/${id}/applications`), {
           headers: { Authorization: `Bearer ${token}` },
         })
         if (appsRes.ok) {
           const appsData = await appsRes.json()
           setApplications(appsData)
+          setFilteredApplications(appsData) // Initialize filtered applications with all applications
         }
       } finally {
         setLoading(false)
@@ -109,7 +117,7 @@ export const ProjectApplicationsPage: React.FC = () => {
     
     setProcessing(applicationId)
     try {
-      const res = await fetch(`https://alumconnect-s4c7.onrender.com/api/project-applications/${applicationId}/${action}`, {
+      const res = await fetch(getApiUrl(`/api/project-applications/${applicationId}/${action}`), {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       })
@@ -124,6 +132,23 @@ export const ProjectApplicationsPage: React.FC = () => {
       setProcessing(null)
     }
   }
+
+  // Filter applications based on founder type and status
+  useEffect(() => {
+    if (!applications.length) return;
+    
+    let result = [...applications]
+    
+    if (founderType === 'team') {
+      result = result.filter(app => app.has_team === true)
+    } else if (founderType === 'individual') {
+      result = result.filter(app => !app.has_team)
+    }
+    
+    setFilteredApplications(result)
+    setPendingApplications(result.filter(app => app.status === 'pending'))
+    setProcessedApplications(result.filter(app => app.status !== 'pending'))
+  }, [founderType, applications])
 
   if (isLoading || loading) {
     return (
@@ -144,7 +169,11 @@ export const ProjectApplicationsPage: React.FC = () => {
   if (user.role !== 'alumni') {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <p className="text-muted-foreground">Only alumni can view project applications.</p>
+        <p className="text-muted-foreground">
+          {applications.length === 0 
+            ? "Applications for this project will appear here."
+            : "No applications match the current filter."}
+        </p>
       </div>
     )
   }
@@ -157,8 +186,6 @@ export const ProjectApplicationsPage: React.FC = () => {
     )
   }
 
-  const pendingApplications = applications.filter(app => app.status === 'pending')
-  const processedApplications = applications.filter(app => app.status !== 'pending')
 
   return (
     <div className="min-h-screen py-12">
@@ -170,8 +197,43 @@ export const ProjectApplicationsPage: React.FC = () => {
               Back to Projects
             </Link>
           </Button>
-          <h1 className="text-3xl font-bold mb-2">Applications for {project.title}</h1>
-          <p className="text-muted-foreground">{project.description}</p>
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-bold mb-2">Applications for {project.title}</h1>
+              <p className="text-muted-foreground">{project.description}</p>
+            </div>
+            <div className="flex items-center space-x-2">
+              <Filter className="h-4 w-4 text-muted-foreground" />
+              <Select 
+                value={founderType}
+                onValueChange={(value: 'all' | 'team' | 'individual') => setFounderType(value)}
+              >
+                <SelectTrigger className="w-[180px]">
+                  <SelectValue placeholder="Filter by founder type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">
+                    <div className="flex items-center">
+                      <Users className="mr-2 h-4 w-4" />
+                      <span>All Applicants</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="team">
+                    <div className="flex items-center">
+                      <Users className="mr-2 h-4 w-4 text-blue-600" />
+                      <span>Team</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="individual">
+                    <div className="flex items-center">
+                      <UserIcon className="mr-2 h-4 w-4 text-purple-600" />
+                      <span>Individual</span>
+                    </div>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
         </div>
 
         <div className="space-y-8">
@@ -188,7 +250,12 @@ export const ProjectApplicationsPage: React.FC = () => {
                           <CardTitle className="text-lg">Application from {application.student_name}</CardTitle>
                           <CardDescription>{application.student_email}</CardDescription>
                         </div>
-                        <Badge variant="outline" className="capitalize">{application.status}</Badge>
+                        <div className="flex gap-2">
+                          <Badge variant="secondary" className={application.has_team ? "bg-blue-100 text-blue-700 border-blue-200" : "bg-gray-100 text-gray-700 border-gray-200"}>
+                            {application.has_team ? "Has Team" : "Individual"}
+                          </Badge>
+                          <Badge variant="outline" className="capitalize">{application.status}</Badge>
+                        </div>
                       </div>
                     </CardHeader>
                     <CardContent>
@@ -273,7 +340,10 @@ export const ProjectApplicationsPage: React.FC = () => {
                           <CardDescription>{application.student_email}</CardDescription>
                         </div>
                         <div className="flex items-center space-x-2">
-                          <Badge 
+                          <Badge variant="secondary" className={application.has_team ? "bg-blue-100 text-blue-700 border-blue-200" : "bg-gray-100 text-gray-700 border-gray-200"}>
+                            {application.has_team ? "Has Team" : "Individual"}
+                          </Badge>
+                          <Badge
                             variant={application.status === 'accepted' ? 'default' : 'secondary'}
                             className="capitalize"
                           >
@@ -354,7 +424,7 @@ export const ProjectApplicationsPage: React.FC = () => {
             </div>
           )}
 
-          {applications.length === 0 && (
+          {filteredApplications.length === 0 && (
             <Card>
               <CardHeader>
                 <CardTitle>No applications yet</CardTitle>
@@ -389,7 +459,7 @@ export const ProjectApplicationsPage: React.FC = () => {
             // Reload applications to show updated status
             if (!token || !id) return
             try {
-              const res = await fetch(`https://alumconnect-s4c7.onrender.com/api/projects/${id}/applications`, {
+              const res = await fetch(getApiUrl(`/api/projects/${id}/applications`), {
                 headers: { Authorization: `Bearer ${token}` },
               })
               if (res.ok) {
